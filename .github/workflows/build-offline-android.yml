@@ -27,7 +27,7 @@ jobs:
       - name: Baixar Apache Flex SDK 4.16.1
         run: |
           mkdir -p "$RUNNER_TEMP/flex-sdk"
-          curl -L "https://apache.org" -o "$RUNNER_TEMP/flex.tar.gz"
+          curl -fL "https://dlcdn.apache.org/flex/4.16.1/binaries/apache-flex-sdk-4.16.1-bin.tar.gz" -o "$RUNNER_TEMP/flex.tar.gz"
           tar -xzf "$RUNNER_TEMP/flex.tar.gz" -C "$RUNNER_TEMP/flex-sdk" --strip-components=1
           mkdir -p "$RUNNER_TEMP/flex-sdk/frameworks/libs/player/11.0"
           cp playerglobal.swc "$RUNNER_TEMP/flex-sdk/frameworks/libs/player/11.0/playerglobal.swc"
