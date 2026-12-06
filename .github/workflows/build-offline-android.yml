@@ -18,11 +18,11 @@ jobs:
 
       - name: Otimizar imagens PNG e JPG (Client e Server Assets)
         run: |
-          # Converte para paleta de 256 cores mantendo transparência
-          find client/ server/public/ -type f -name "*.png" -exec pngquant 256 --force --ext .png --skip-if-larger {} +
+          # Converte para paleta de 256 cores mantendo transparência (ignora exit code 98 do --skip-if-larger)
+          find client/ server/public/ -type f -name "*.png" -exec pngquant 256 --force --ext .png --skip-if-larger {} + || true
           
-          # Otimização lossless (sem perda de qualidade, apenas remove metadados e otimiza Huffman)
-          find client/ server/public/ -type f \( -name "*.jpg" -o -name "*.jpeg" \) -exec jpegoptim --strip-all {} +
+          # Otimização lossless (sem perda de qualidade)
+          find client/ server/public/ -type f \( -name "*.jpg" -o -name "*.jpeg" \) -exec jpegoptim --strip-all {} + || true
 
       - name: Baixar Apache Flex SDK 4.16.1
         run: |
