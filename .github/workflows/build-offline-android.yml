@@ -35,6 +35,7 @@ jobs:
       - name: Compilar SWF Local (bymr-local.swf)
         run: |
           mkdir -p build_output/assets
+          export PLAYERGLOBAL_HOME="$RUNNER_TEMP/flex-sdk/frameworks/libs/player"
           
           "$RUNNER_TEMP/flex-sdk/bin/mxmlc" \
             +configname=flex \
