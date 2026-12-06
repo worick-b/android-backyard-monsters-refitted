@@ -1,0 +1,68 @@
+name: Build Offline SWF & Optimized Assets
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-android-pack:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar código do repositório
+        uses: actions/checkout@v4
+
+      - name: Instalar ferramentas de otimização e Java
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pngquant jpegoptim unzip curl default-jre
+
+      - name: Otimizar imagens PNG e JPG (Client e Server Assets)
+        run: |
+          # Converte para paleta de 256 cores mantendo transparência
+          find client/ server/public/ -type f -name "*.png" -exec pngquant 256 --force --ext .png --skip-if-larger {} +
+          
+          # Otimização lossless (sem perda de qualidade, apenas remove metadados e otimiza Huffman)
+          find client/ server/public/ -type f \( -name "*.jpg" -o -name "*.jpeg" \) -exec jpegoptim --strip-all {} +
+
+      - name: Baixar Apache Flex SDK 4.16.1
+        run: |
+          mkdir -p "$RUNNER_TEMP/flex-sdk"
+          curl -L "https://apache.org" -o "$RUNNER_TEMP/flex.tar.gz"
+          tar -xzf "$RUNNER_TEMP/flex.tar.gz" -C "$RUNNER_TEMP/flex-sdk" --strip-components=1
+          mkdir -p "$RUNNER_TEMP/flex-sdk/frameworks/libs/player/11.0"
+          cp playerglobal.swc "$RUNNER_TEMP/flex-sdk/frameworks/libs/player/11.0/playerglobal.swc"
+
+      - name: Compilar SWF Local (bymr-local.swf)
+        run: |
+          mkdir -p build_output/assets
+          
+          "$RUNNER_TEMP/flex-sdk/bin/mxmlc" \
+            +configname=flex \
+            +playerglobal.version=11.0 \
+            -target-player=11.0 \
+            -swf-version=13 \
+            -default-frame-rate=40 \
+            -default-background-color=#FFFFFF \
+            -default-size 760 670 \
+            -optimize=true \
+            -strict=true \
+            -warnings=false \
+            -use-network=true \
+            -advanced-telemetry=true \
+            -static-link-runtime-shared-libraries=true \
+            -source-path+=client/scripts \
+            -library-path+=playerglobal.swc \
+            -define+=CONFIG::SERVER_URL,"'http://localhost:3001/'" \
+            -define+=CONFIG::CDN_URL,"'http://localhost:3001/'" \
+            -output=build_output/bymr-local.swf \
+            client/scripts/GAME.as
+
+      - name: Copiar pasta de assets otimizados
+        run: |
+          cp -r server/public/assets/* build_output/assets/
+
+      - name: Empacotar SWF + Assets nos Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: bymr-android-offline-pack
+          path: build_output/
