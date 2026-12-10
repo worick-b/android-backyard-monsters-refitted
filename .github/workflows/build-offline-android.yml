@@ -1,20 +1,27 @@
-name: Build Offline SWF & Optimized Assets
+name: Build Offline SWF & Optimize Assets
 
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-android-pack:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Baixar código do repositório
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Instalar ferramentas de otimização e Java
         run: |
           sudo apt-get update
-          sudo apt-get install -y pngquant jpegoptim unzip curl default-jre
+          sudo apt-get install -y --no-install-recommends pngquant jpegoptim unzip zip curl default-jre
 
       - name: Otimizar imagens PNG e JPG (Client e Server Assets)
         run: |
@@ -62,8 +69,47 @@ jobs:
         run: |
           cp -r server/public/assets/* build_output/assets/
 
-      - name: Empacotar SWF + Assets nos Artifacts
-        uses: actions/upload-artifact@v4
+      - name: Compactar pacote offline (ZIP)
+        run: |
+          cd build_output
+          zip -r ../bymr-android-offline-pack.zip .
+
+      - name: Upload do artefato
+        uses: actions/upload-artifact@v6
         with:
           name: bymr-android-offline-pack
-          path: build_output/
+          path: bymr-android-offline-pack.zip
+          retention-days: 7
+
+  publish-release:
+    needs: build-android-pack
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Baixar artefato
+        uses: actions/download-artifact@v8
+        with:
+          merge-multiple: true
+
+      - name: Gerar checksum SHA256
+        run: sha256sum bymr-android-offline-pack.zip > sha256sums.txt
+
+      - name: Gerar comprovante de origem (Attestation)
+        uses: actions/attest@v4
+        with:
+          subject-path: 'bymr-android-offline-pack.zip'
+
+      - name: Publicar na aba Releases
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: latest
+          name: "Assets"
+          make_latest: true
+          body: |
+            Offline with assets PNG/JPG optmized.
+          files: |
+            bymr-android-offline-pack.zip
+            sha256sums.txt
